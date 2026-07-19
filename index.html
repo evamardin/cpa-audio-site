@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CPA审计带背音频</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: #f5f6fa;
+    color: #333;
+    line-height: 1.6;
+    padding-bottom: 60px;
+  }
+  .container { max-width: 800px; margin: 0 auto; padding: 0 16px; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+    color: #fff;
+    padding: 32px 16px 24px;
+    text-align: center;
+    position: relative;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -20px;
+    left: 0;
+    right: 0;
+    height: 40px;
+    background: #f5f6fa;
+    border-radius: 20px 20px 0 0;
+  }
+  .header-badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 20px;
+    padding: 4px 16px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+    backdrop-filter: blur(4px);
+  }
+  .header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  .header p {
+    font-size: 15px;
+    opacity: 0.85;
+    line-height: 1.5;
+  }
+
+  /* Progress Card */
+  .progress-card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    margin: 8px 0 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .progress-header h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+  }
+  .progress-header span {
+    font-size: 13px;
+    color: #666;
+  }
+  .progress-bar-wrap {
+    height: 8px;
+    background: #e8eaf6;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #5c6bc0, #3949ab);
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+  .progress-text {
+    font-size: 13px;
+    color: #888;
+    text-align: right;
+  }
+  .progress-text strong { color: #3949ab; }
+
+  /* Chapter Accordion */
+  .chapter {
+    background: #fff;
+    border-radius: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    overflow: hidden;
+  }
+  .chapter-header {
+    display: flex;
+    align-items: center;
+    padding: 16px 18px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chapter-header:active { background: #f5f5f5; }
+  .chapter-index {
+    width: 32px; height: 32px;
+    background: #e8eaf6;
+    color: #3949ab;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-right: 14px;
+  }
+  .chapter-info { flex: 1; }
+  .chapter-info h2 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a237e;
+  }
+  .chapter-info .chapter-meta {
+    font-size: 13px;
+    color: #888;
+    margin-top: 2px;
+  }
+  .chapter-arrow {
+    width: 24px; height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.3s;
+    color: #bbb;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .chapter.open .chapter-arrow { transform: rotate(180deg); }
+
+  .chapter-body { display: none; }
+  .chapter.open .chapter-body { display: block; }
+
+  /* Audio Item */
+  .audio-item {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px 14px 18px;
+    border-top: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: background 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .audio-item:active { background: #fafafa; }
+  .audio-item.playing { background: #eef0ff; }
+  .audio-item.completed { opacity: 0.75; }
+  .audio-item.completed .item-title { text-decoration: line-through; color: #999; }
+  .item-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #f0f0f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #666;
+    flex-shrink: 0;
+    margin-right: 14px;
+  }
+  .audio-item.playing .item-num {
+    background: #3949ab;
+    color: #fff;
+  }
+  .item-info { flex: 1; min-width: 0; }
+  .item-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: #333;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item-desc {
+    font-size: 13px;
+    color: #888;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item-duration {
+    font-size: 12px;
+    color: #aaa;
+    flex-shrink: 0;
+    margin: 0 10px;
+  }
+  .play-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: #e8eaf6;
+    color: #3949ab;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .play-btn:active { transform: scale(0.92); }
+  .audio-item.playing .play-btn {
+    background: #3949ab;
+    color: #fff;
+  }
+  .audio-item.completed .play-btn { opacity: 0.5; }
+
+  /* Playbar */
+  .playbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border-top: 1px solid #eee;
+    padding: 8px 16px 12px;
+    box-shadow: 0 -2px 12px rgba(0,0,0,0.08);
+    display: none;
+    z-index: 100;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  .playbar.active { display: block; }
+  .playbar-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .playbar-title {
+    font-size: 13px;
+    color: #333;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+  .playbar-time {
+    font-size: 12px;
+    color: #999;
+    margin-left: 10px;
+    flex-shrink: 0;
+  }
+  .playbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .playbar-progress {
+    flex: 1;
+    height: 4px;
+    background: #e8eaf6;
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+  }
+  .playbar-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #5c6bc0, #3949ab);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+  .playbar-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: #3949ab;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.1s;
+  }
+  .playbar-btn:active { transform: scale(0.9); }
+  .speed-btn {
+    padding: 3px 8px;
+    border-radius: 10px;
+    border: 1px solid #c5cae9;
+    background: #fff;
+    color: #3949ab;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s;
+    min-width: 38px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .speed-btn:hover { background: #e8eaf6; }
+  .speed-btn:active { transform: scale(0.95); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 30px 16px 80px;
+    color: #999;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .footer-tip {
+    background: #fff3e0;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    text-align: left;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .footer-tip h4 {
+    color: #e65100;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .footer-tip p {
+    font-size: 13px;
+    color: #666;
+  }
+
+  /* Audio player hidden */
+  #audio-player { display: none; }
+
+  @media (max-width: 480px) {
+    .header h1 { font-size: 22px; }
+    .chapter-info h2 { font-size: 15px; }
+    .item-title { font-size: 14px; }
+    .chapter-header { padding: 14px 14px; }
+    .audio-item { padding: 12px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">CPA · 审计科目</div>
+  <h1>CPA审计带背音频</h1>
+  <p>利用碎片时间，磨耳朵式带背，轻松掌握核心考点</p>
+</div>
+
+<div class="container">
+  <div class="progress-card">
+    <div class="progress-header">
+      <h3>今日学习进度</h3>
+      <span id="total-info">共 0 节音频</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-text">
+      已完成 <strong id="completed-count">0</strong> 节 共 <strong id="total-count">0</strong> 节
+    </div>
+  </div>
+
+  <div id="app"></div>
+
+  <div class="footer-tip">
+    <h4>学习小贴士</h4>
+    <p>建议每天早晚各听一遍，利用通勤、洗漱等碎片时间反复磨耳朵，配合教材效果更佳。点击音频可直接播放，播放完自动标记为"已学习"。</p>
+  </div>
+  <div class="footer">
+    CPA审计带背音频 · 持续更新中
+  </div>
+</div>
+
+<audio id="audio-player" preload="none"></audio>
+
+<div class="playbar" id="playbar">
+  <div class="playbar-info">
+    <span class="playbar-title" id="playbar-title">选择一节音频开始播放</span>
+    <span class="playbar-time" id="playbar-time">00:00 / 00:00</span>
+  </div>
+  <div class="playbar-controls">
+    <button class="playbar-btn" id="playbar-play" onclick="togglePlayPause()">▶</button>
+    <div class="playbar-progress" id="playbar-progress" onclick="seekAudio(event)">
+      <div class="playbar-progress-fill" id="playbar-fill"></div>
+    </div>
+    <button class="speed-btn" id="speed-btn" onclick="cycleSpeed()">1.0x</button>
+  </div>
+</div>
+
+<script>
+// ====== 章节数据结构 ======
+const CHAPTERS = [
+  {
+    id: 1, title: '第1章 审计基本原理（上）', meta: '基础概念篇 · 3节',
+    items: [
+      { id: 'c01s01', title: '审计概念与保证程度', desc: '💡 审计定义、合理保证vs有限保证、三类审计对比', duration: '约 12 分钟', audio: '' },
+      { id: 'c01s02', title: '审计要素', desc: '💡 审计五要素、三方关系人、管理层三大责任', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第1章_第2节 审计要素.mp3' },
+      { id: 'c01s03', title: '审计目标', desc: '💡 总体目标、两类认定、具体审计目标', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第1章_第3节 审计目标与认定.mp3' }
+    ]
+  },
+  {
+    id: 2, title: '第1章 审计基本原理（下）', meta: '核心要求篇 · 4节',
+    items: [
+      { id: 'c01s04', title: '审计基本要求', desc: '💡 四大基本要求、职业怀疑四方面、职业道德六条', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第1章_第4节 审计基本要求.mp3' },
+      { id: 'c01s05', title: '审计风险', desc: '💡 审计风险模型、重大错报风险两层、检查风险反向关系', duration: '约 14 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第1章_第5节 审计风险.mp3' },
+      { id: 'c01s06', title: '审计过程', desc: '💡 风险导向三步法、审计六步流程', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第1章_第6节 审计过程.mp3' },
+      { id: 'c01s07', title: '注册会计师审计的执业责任', desc: '💡 三大责任、期望差距、信息差距', duration: '约 12 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 3, title: '第2章 职业道德基本原则和概念框架', meta: '职业道德篇 · 3节',
+    items: [
+      { id: 'c02s01', title: '职业道德基本原则', desc: '💡 六大基本原则、独立性双重含义、保密五种例外', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第2章_第1节 职业道德基本原则.mp3' },
+      { id: 'c02s02', title: '职业道德概念框架', desc: '💡 识别-评价-应对、五大类不利影响', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第2章_第2节 职业道德概念框架.mp3' },
+      { id: 'c02s03', title: '注册会计师对职业道德概念框架的具体运用', desc: '💡 八大场景、利益冲突、或有收费、介绍费佣金', duration: '约 14 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第2章_第3节 注册会计师对职业道德概念框架的具体运用.mp3' }
+    ]
+  },
+  {
+    id: 4, title: '第3章 审计业务对独立性的要求（上）', meta: '独立性要求篇',
+    items: [
+      { id: 'c03s01', title: '基本概念和要求', desc: '💡 独立性的含义、网络事务所、公众利益实体', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第1节 基本概念和要求.mp3' },
+      { id: 'c03s02', title: '收费', desc: '💡 收费结构、收费考虑因素、逾期收费', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第2节 收费.mp3' },
+      { id: 'c03s03', title: '经济利益', desc: '💡 直接经济利益、间接经济利益、受限制主体', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第3节 经济利益.mp3' },
+      { id: 'c03s04', title: '贷款和担保以及商业关系、家庭和私人关系', desc: '💡 贷款担保限制、商业关系、家庭关系影响', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第4节 贷款和担保以及商业关系、家庭和私人关系.mp3' },
+      { id: 'c03s05', title: '与审计客户之间的人员交流', desc: '💡 高管轮换要求、冷却期、招聘限制', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第5节 与审计客户之间的人员交流.mp3' }
+    ]
+  },
+  {
+    id: 5, title: '第3章 审计业务对独立性的要求（下）', meta: '独立性要求篇',
+    items: [
+      { id: 'c03s06', title: '与审计客户长期存在业务关系', desc: '💡 关键审计合伙人轮换、冷却期要求', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第6节 与审计客户长期存在业务关系.mp3' },
+      { id: 'c03s07', title: '为审计客户提供非鉴证服务', desc: '💡 禁止提供的服务、允许提供的服务、管理层职责', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第7节 为审计客户提供非鉴证服务.mp3' },
+      { id: 'c03s08', title: '影响独立性的其他事项', desc: '💡 礼品款待、诉讼威胁、实际或威胁解除', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第8节 影响独立性的其他事项.mp3' },
+      { id: 'c03s09', title: '违反独立性要求时会计师事务所应采取的措施', desc: '💡 发现违规后的应对程序、沟通要求、补救措施', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第3章_第9节 违反独立性要求时会计师事务所应采取的措施.mp3' }
+    ]
+  },
+  {
+    id: 6, title: '第4章 审计证据', meta: '证据方法篇 · 4节',
+    items: [
+      { id: 'c04s01', title: '审计证据的性质', desc: '💡 审计证据含义、充分性、适当性', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第4章_第1节 审计证据的性质.mp3' },
+      { id: 'c04s02', title: '审计程序', desc: '💡 七类审计程序、检查、观察、询问、函证等', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第4章_第2节 审计程序.mp3' },
+      { id: 'c04s03', title: '函证', desc: '💡 函证决策、函证内容、管理层要求不实施函证的处理', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第4章_第3节 函证.mp3' },
+      { id: 'c04s04', title: '分析程序', desc: '💡 分析程序三阶段、用作风险评估程序、实质性分析程序、总体复核', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第4章_第4节 分析程序.mp3' }
+    ]
+  },
+  {
+    id: 7, title: '第5章 审计抽样方法', meta: '抽样方法篇 · 3节',
+    items: [
+      { id: 'c05s01', title: '审计抽样相关概念', desc: '💡 抽样风险与非抽样风险、统计抽样与非统计抽样', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第5章_第1节 审计抽样相关概念.mp3' },
+      { id: 'c05s02', title: '审计抽样在控制测试中的应用', desc: '💡 控制测试抽样、属性抽样、样本评价', duration: '约 14 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第5章_第2节 审计抽样在控制测试中的应用.mp3' },
+      { id: 'c05s03', title: '审计抽样在细节测试中的应用', desc: '💡 细节测试抽样、变量抽样、货币单元抽样', duration: '约 14 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第5章_第3节 审计抽样在细节测试中的应用.mp3' }
+    ]
+  },
+  {
+    id: 8, title: '第6章 审计计划', meta: '审计计划篇 · 5节',
+    items: [
+      { id: 'c06s01', title: '初步业务活动', desc: '💡 初步业务活动目的和内容、审计前提条件', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第6章_第1节 初步业务活动.mp3' },
+      { id: 'c06s02', title: '总体审计策略和具体审计计划', desc: '💡 总体策略内容、具体计划内容、指导监督复核', duration: '约 11 分钟', audio: '' },
+      { id: 'c06s03', title: '重要性的概念', desc: '💡 重要性的定义、确定的基准和百分比', duration: '约 10 分钟', audio: '' },
+      { id: 'c06s04', title: '重要性水平的确定', desc: '💡 财务报表整体重要性、特定类别重要性、实际执行的重要性', duration: '约 12 分钟', audio: '' },
+      { id: 'c06s05', title: '错报', desc: '💡 错报类型、明显微小错报、错报的累积和评价', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第6章_第2节 错报.mp3' }
+    ]
+  },
+  {
+    id: 9, title: '第7章 风险评估', meta: '风险评估篇 · 5节',
+    items: [
+      { id: 'c07s01', title: '风险识别和评估概述', desc: '💡 风险导向审计、审计风险模型、风险评估流程', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第7章_第1节 风险识别和评估概述.mp3' },
+      { id: 'c07s02', title: '风险评估程序、信息来源以及项目组内部讨论', desc: '💡 风险评估程序四类、信息来源、项目组讨论要求', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第7章_第2节 风险评估程序、信息来源以及项目组内部讨论.mp3' },
+      { id: 'c07s03', title: '了解被审计单位及其环境', desc: '💡 外部因素、内部因素、财务报告编制基础', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第7章_第3节 了解被审计单位及其环境和适用的财务报告编制基础.mp3' },
+      { id: 'c07s04', title: '了解被审计单位内部控制体系各要素', desc: '💡 控制环境、风险评估、信息系统、控制活动、监督', duration: '约 14 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第7章_第4节 了解被审计单位内部控制体系各要素.mp3' },
+      { id: 'c07s05', title: '识别和评估重大错报风险', desc: '💡 财报层次和认定层次、固有风险因素、特别风险', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第7章_第5节 识别和评估重大错报风险.mp3' }
+    ]
+  },
+  {
+    id: 10, title: '第8章 风险应对', meta: '风险应对篇 · 4节',
+    items: [
+      { id: 'c08s01', title: '针对财务报表层次的重大错报风险的总体应对措施', desc: '💡 总体应对措施、增加不可预见性', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第8章_第1节 针对财务报表层次的重大错报风险的总体应对措施.mp3' },
+      { id: 'c08s02', title: '针对认定层次的重大错报风险的进一步审计程序', desc: '💡 进一步审计程序的性质、时间安排和范围', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第8章_第2节 针对认定层次的重大错报风险的进一步审计程序.mp3' },
+      { id: 'c08s03', title: '控制测试', desc: '💡 控制测试要求、性质、时间安排和范围', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第8章_第3节 控制测试.mp3' },
+      { id: 'c08s04', title: '实质性程序', desc: '💡 实质性程序要求、性质、时间安排和范围', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第8章_第4节 实质性程序.mp3' }
+    ]
+  },
+  {
+    id: 11, title: '第9章 信息技术对审计的影响', meta: '信息技术篇 · 5节',
+    items: [
+      { id: 'c09s01', title: '信息技术对企业财务报告和内部控制的影响', desc: '💡 信息技术对审计的影响、自动化控制优势与风险', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第9章_第1节 信息技术对企业财务报告和内部控制的影响.mp3' },
+      { id: 'c09s02', title: '信息技术一般控制、信息处理控制、公司层面信息技术控制', desc: '💡 ITGC和IT应用控制、控制类型', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第9章_第2节 信息技术一般控制、信息处理控制、公司层面信息技术控制.mp3' },
+      { id: 'c09s03', title: '信息技术对审计过程的影响', desc: '💡 一般控制和应用控制测试、审计影响', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第9章_第3节 信息技术对审计过程的影响.mp3' },
+      { id: 'c09s04', title: '计算机辅助审计技术和电子表格', desc: '💡 CAATs、电子表格控制、数据分析', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第9章_第4节 计算机辅助审计技术、电子表格的运用 + 第五节 数据分析.mp3' },
+      { id: 'c09s05', title: '信息技术环境下其他事项', desc: '💡 不同信息技术环境、运用信息技术应对舞弊风险', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第9章_第6节 不同信息技术环境下的信息管理 + 第七节 运用信息技术识别与应对舞弊风险，并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 12, title: '第10章 销售与收款循环审计', meta: '销售收款篇 · 5节',
+    items: [
+      { id: 'c10s01', title: '销售与收款循环的特点', desc: '💡 业务流程、会计科目、主要凭证', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第10章_第1节 销售与收款循环的特点.mp3' },
+      { id: 'c10s02', title: '业务活动和内部控制', desc: '💡 主要业务活动、内部控制要点、控制矩阵', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第10章_第2节 业务活动6~10 + 内部控制）.mp3' },
+      { id: 'c10s03', title: '销售与收款循环的重大错报风险', desc: '💡 固有风险因素、收入确认特定风险', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第10章_第3节 销售与收款循环的重大错报风险（上）.mp3' },
+      { id: 'c10s04', title: '控制测试和舞弊风险应对', desc: '💡 控制测试要点、舞弊风险迹象、应对程序', duration: '约 10 分钟', audio: '' },
+      { id: 'c10s05', title: '实质性程序——营业收入与应收账款', desc: '💡 函证程序、替代程序、收入截止测试', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第10章_第5节 应收账款实质性程序，并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 13, title: '第11章 采购与付款循环审计', meta: '采购付款篇 · 4节',
+    items: [
+      { id: 'c11s01', title: '采购与付款循环的特点和内部控制', desc: '💡 业务流程、主要凭证、内部控制要求', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第11章_第2节 主要业务活动和相关内部控制.mp3' },
+      { id: 'c11s02', title: '采购与付款循环的重大错报风险', desc: '💡 固有风险、低估风险、相关披露', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第11章_第3节 采购与付款循环的重大错报风险.mp3' },
+      { id: 'c11s03', title: '控制测试', desc: '💡 采购控制测试、付款控制测试', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第11章_第4节 控制测试 + 第五节（部分）应付账款的实质性程序.mp3' },
+      { id: 'c11s04', title: '应付账款的实质性程序和费用实质性程序', desc: '💡 函证、替代测试、截止测试、一般费用核查', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第11章_第5节 一般费用的实质性程序，并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 14, title: '第12章 生产与存货循环审计', meta: '生产存货篇 · 5节',
+    items: [
+      { id: 'c12s01', title: '生产与存货循环的特点', desc: '💡 业务流程、成本核算要点、主要凭证', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第12章_第1节 生产与存货循环的特点.mp3' },
+      { id: 'c12s02', title: '重大错报风险和控制测试', desc: '💡 存货固有风险、计价测试、控制测试', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第12章_第3节 重大错报风险 + 第四节 控制测试.mp3' },
+      { id: 'c12s03', title: '存货监盘（上）', desc: '💡 监盘计划、监盘程序、特殊情况处理', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第12章_第5节 实质性程序——存货监盘（上）.mp3' },
+      { id: 'c12s04', title: '存货监盘（下）', desc: '💡 监盘结果处理、期末计价测试、审计总结', duration: '约 10 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 15, title: '第13章 货币资金的审计', meta: '货币资金篇 · 4节',
+    items: [
+      { id: 'c13s01', title: '货币资金审计概述', desc: '💡 货币资金特点、审计目标、业务活动', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第13章_第1节 货币资金审计概述.mp3' },
+      { id: 'c13s02', title: '货币资金重大错报风险', desc: '💡 侵占风险、舞弊风险、监管要求', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第13章_第2节 货币资金重大错报风险.mp3' },
+      { id: 'c13s03', title: '控制测试', desc: '💡 库存现金控制、银行存款控制', duration: '约 9 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第13章_第3节 控制测试 + 第四节 实质性程序（上）.mp3' },
+      { id: 'c13s04', title: '实质性程序', desc: '💡 银行函证、余额调节表、现金盘点、大额收支检查', duration: '约 13 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第13章_第4节 实质性程序（下），并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 16, title: '第14章 对舞弊和法律法规的考虑', meta: '舞弊法律篇 · 6节',
+    items: [
+      { id: 'c14s01', title: '财务报表审计中与舞弊相关的责任', desc: '💡 舞弊特征、管理层与CPA的责任划分', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第14章_第1节 财务报表审计中与舞弊相关的责任.mp3' },
+      { id: 'c14s02', title: '项目组讨论和风险评估', desc: '💡 项目组讨论要求、舞弊风险评估程序', duration: '约 10 分钟', audio: '' },
+      { id: 'c14s03', title: '识别和应对舞弊导致的重大错报风险', desc: '💡 总体应对措施、认定层次应对、管理层凌驾', duration: '约 12 分钟', audio: '' },
+      { id: 'c14s04', title: '评价审计证据和无法继续执行业务', desc: '💡 评价审计证据、发现舞弊的处理、无法继续执行业务', duration: '约 10 分钟', audio: '' },
+      { id: 'c14s05', title: '舞弊相关书面声明和沟通', desc: '💡 书面声明要求、管理层治理层沟通', duration: '约 9 分钟', audio: '' },
+      { id: 'c14s06', title: '财务报表审计中对法律法规的考虑', desc: '💡 法律法规的类别、识别和应对程序', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第14章_第2节 四~六），并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 17, title: '第15章 审计沟通', meta: '审计沟通篇 · 5节',
+    items: [
+      { id: 'c15s01', title: '注册会计师与治理层的沟通', desc: '💡 与治理层沟通的对象和事项', duration: '约 11 分钟', audio: '' },
+      { id: 'c15s02', title: '沟通的事项', desc: '💡 沟通的具体内容、审计范围和时间、审计发现', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第15章_第1节 三）沟通的事项.mp3' },
+      { id: 'c15s03', title: '沟通的过程和审计工作底稿', desc: '💡 沟通形式、沟通记录要求', duration: '约 9 分钟', audio: '' },
+      { id: 'c15s04', title: '前任注册会计师和后任注册会计师的沟通（上）', desc: '💡 前后任的定义、沟通要求', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第15章_第2节 前任注册会计师和后任注册会计师的沟通（上）.mp3' },
+      { id: 'c15s05', title: '前后任沟通（续）并总结本章重点', desc: '💡 接受委托后沟通、发现重大错报时的处理', duration: '约 10 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 18, title: '第16章 注册会计师利用他人的工作', meta: '利用他人篇 · 4节',
+    items: [
+      { id: 'c16s01', title: '利用内部审计人员的工作', desc: '💡 评价内部审计工作、确定利用领域', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第16章_第1节 利用内部审计人员的工作.mp3' },
+      { id: 'c16s02', title: '利用内部审计人员提供直接协助', desc: '💡 直接协助的范围、评价和测试', duration: '约 10 分钟', audio: '' },
+      { id: 'c16s03', title: '利用专家的工作', desc: '💡 专家的定义、利用专家工作的程序', duration: '约 10 分钟', audio: '' },
+      { id: 'c16s04', title: '评价专家工作的恰当性', desc: '💡 评价标准、与专家达成一致意见、审计报告提及', duration: '约 10 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第16章_第2节 五~七）与专家达成一致意见 + 评价专家工作的恰当性 + 在审计报告中提及专家，并总结本章重点.mp3' }
+    ]
+  },
+  {
+    id: 19, title: '第17章 对集团财务报表审计的特殊考虑', meta: '集团审计篇 · 4节',
+    items: [
+      { id: 'c17s01', title: '集团审计概念与责任', desc: '💡 集团审计概念、组成部分、审计责任划分', duration: '约 11 分钟', audio: '' },
+      { id: 'c17s02', title: '承接保持与重要性', desc: '💡 承接条件、集团重要性、组成部分重要性', duration: '约 10 分钟', audio: '' },
+      { id: 'c17s03', title: '组成部分工作与参与', desc: '💡 组成部分审计类型、对组成部分CPA的参与', duration: '约 10 分钟', audio: '' },
+      { id: 'c17s04', title: '合并沟通与期后事项', desc: '💡 合并过程、沟通要求、期后事项考虑', duration: '约 9 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 20, title: '第18章 其他特殊项目的审计', meta: '特殊项目篇 · 3节',
+    items: [
+      { id: 'c18s01', title: '会计估计风险与应对', desc: '💡 会计估计的性质、识别评估和应对风险', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第17章 其他特殊项目的审计.mp3' },
+      { id: 'c18s02', title: '关联方与期初余额', desc: '💡 关联方审计要求、期初余额审计程序', duration: '约 11 分钟', audio: '' },
+      { id: 'c18s03', title: '持续经营判断与意见影响', desc: '💡 管理层和CPA对持续经营的评估、对审计意见的影响', duration: '约 11 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 21, title: '第19章 完成审计工作', meta: '完成工作篇 · 3节',
+    items: [
+      { id: 'c19s01', title: '错报评价与总体复核', desc: '💡 错报评价方法、审计差异汇总、总体复核', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第18章 完成审计工作.mp3' },
+      { id: 'c19s02', title: '期后事项三时段时间轴', desc: '💡 期后事项三个阶段、审计程序要求', duration: '约 10 分钟', audio: '' },
+      { id: 'c19s03', title: '书面声明与可靠性', desc: '💡 书面声明内容、对声明可靠性的怀疑', duration: '约 11 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 22, title: '第20章 审计报告', meta: '审计报告篇 · 3节',
+    items: [
+      { id: 'c20s01', title: '审计意见形成与报告结构', desc: '💡 意见类型、报告要素、格式要求', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第19章 审计报告.mp3' },
+      { id: 'c20s02', title: '审计意见矩阵与强调其他事项', desc: '💡 错报和范围的交互影响、强调事项段、其他事项段', duration: '约 11 分钟', audio: '' },
+      { id: 'c20s03', title: '比较信息与其他信息', desc: '💡 对应数据和比较财务报表、其他信息', duration: '约 10 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 23, title: '第21章 审计工作底稿', meta: '底稿管理篇 · 2节',
+    items: [
+      { id: 'c21s01', title: '底稿概念编制与内容', desc: '💡 工作底稿的含义、编制目的、内容和格式', duration: '约 11 分钟', audio: '' },
+      { id: 'c21s02', title: '底稿要素与归档期限', desc: '💡 底稿要素、归档期限、保存年限', duration: '约 10 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 24, title: '第22章 企业内部控制审计', meta: '内控审计篇 · 3节',
+    items: [
+      { id: 'c22s01', title: '内控审计范围与自上而下方法', desc: '💡 内控审计范围、自上而下方法', duration: '约 11 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第20章 企业内部控制审计.mp3' },
+      { id: 'c22s02', title: '控制测试样本与时间安排', desc: '💡 测试样本量、时间安排、期中测试', duration: '约 12 分钟', audio: '' },
+      { id: 'c22s03', title: '控制缺陷评价与报告意见', desc: '💡 缺陷分类、评价标准、报告意见类型', duration: '约 11 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 25, title: '第23章 企业可持续信息鉴证', meta: '可持续鉴证篇 · 4节',
+    items: [
+      { id: 'c23s01', title: '鉴证概念保证程度与承接', desc: '💡 可持续信息鉴证的定义、合理保证vs有限保证', duration: '约 10 分钟', audio: '' },
+      { id: 'c23s02', title: '风险评估与保证程度差异', desc: '💡 风险评估程序、保证程度差异对审计的影响', duration: '约 11 分钟', audio: '' },
+      { id: 'c23s03', title: '鉴证质量管理与底稿', desc: '💡 质量管理要求、项目组委派、底稿要求', duration: '约 10 分钟', audio: '' },
+      { id: 'c23s04', title: '鉴证意见与报告结构', desc: '💡 意见类型、报告要素、结论', duration: '约 10 分钟', audio: '' }
+    ]
+  },
+  {
+    id: 26, title: '第24章 会计师事务所业务质量管理', meta: '质量管理篇 · 3节',
+    items: [
+      { id: 'c24s01', title: '质量管理体系八要素', desc: '💡 八要素体系、风险识别和应对', duration: '约 12 分钟', audio: 'https://cpa-audio.oss-cn-chengdu.aliyuncs.com/audio/第21章 会计师事务所业务质量管理.mp3' },
+      { id: 'c24s02', title: '审计项目合伙人质量责任', desc: '💡 项目合伙人的领导责任、对项目质量的总体责任', duration: '约 11 分钟', audio: '' },
+      { id: 'c24s03', title: '项目质量复核程序与报告前提', desc: '💡 项目质量复核要求、复核范围和程序', duration: '约 10 分钟', audio: '' }
+    ]
+  }
+];
+
+// ====== 状态管理 ======
+const STORAGE_KEY = 'cpa_audit_progress';
+let completedItems = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  completedItems = new Set(saved);
+} catch(e) {}
+
+let currentAudio = null; // { chapterIdx, itemIdx }
+let isPlaying = false;
+const audioEl = document.getElementById('audio-player');
+
+function saveProgress() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedItems]));
+}
+
+function getTotalCount() {
+  return CHAPTERS.reduce((sum, ch) => sum + ch.items.length, 0);
+}
+
+function getCompletedCount() {
+  return CHAPTERS.reduce((sum, ch) => sum + ch.items.filter(it => completedItems.has(it.id)).length, 0);
+}
+
+function updateProgress() {
+  const total = getTotalCount();
+  const completed = getCompletedCount();
+  const pct = total > 0 ? (completed / total * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('completed-count').textContent = completed;
+  document.getElementById('total-count').textContent = total;
+  document.getElementById('total-info').textContent = `共 ${total} 节音频`;
+}
+
+// ====== 渲染 ======
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  let globalIdx = 1;
+
+  CHAPTERS.forEach((ch, ci) => {
+    const div = document.createElement('div');
+    div.className = 'chapter';
+    div.dataset.ci = ci;
+
+    const allDone = ch.items.every(it => completedItems.has(it.id));
+    if (allDone) div.classList.add('completed');
+
+    div.innerHTML = `
+      <div class="chapter-header" onclick="toggleChapter(${ci})">
+        <div class="chapter-index">${ch.id}</div>
+        <div class="chapter-info">
+          <h2>${ch.title}</h2>
+          <div class="chapter-meta">${ch.meta} · ${ch.items.length}节</div>
+        </div>
+        <div class="chapter-arrow">▼</div>
+      </div>
+      <div class="chapter-body">
+        ${ch.items.map((item, ii) => {
+          const idx = globalIdx++;
+          const isCompleted = completedItems.has(item.id);
+          const isPlaying = currentAudio && currentAudio.ci === ci && currentAudio.ii === ii;
+          return `
+            <div class="audio-item ${isCompleted ? 'completed' : ''} ${isPlaying ? 'playing' : ''}"
+                 data-ci="${ci}" data-ii="${ii}"
+                 onclick="playAudio(${ci}, ${ii})">
+              <div class="item-num">${idx}</div>
+              <div class="item-info">
+                <div class="item-title">${item.title}</div>
+                <div class="item-desc">${item.desc}</div>
+              </div>
+              <div class="item-duration">${item.duration}</div>
+              <button class="play-btn" onclick="event.stopPropagation();playAudio(${ci},${ii})">
+                ${isPlaying ? '⏸' : '▶'}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    app.appendChild(div);
+  });
+
+  updateProgress();
+}
+
+function toggleChapter(ci) {
+  const ch = document.querySelectorAll('.chapter')[ci];
+  ch.classList.toggle('open');
+}
+
+// ====== 音频播放 ======
+function playAudio(ci, ii) {
+  const ch = CHAPTERS[ci];
+  const item = ch.items[ii];
+
+  // If same item, toggle play/pause
+  if (currentAudio && currentAudio.ci === ci && currentAudio.ii === ii) {
+    togglePlayPause();
+    return;
+  }
+
+  if (!item.audio) {
+    alert(`音频暂未上传\n\n《${item.title}》的音频文件尚未生成，\n请先通过TTS生成音频并将链接配置到代码中。\n\n具体操作方法：\n1. 打开下方对应脚本文件\n2. 使用TTS工具生成音频\n3. 获取公网播放链接\n4. 更新代码中对应项的 audio 字段`);
+    return;
+  }
+
+  currentAudio = { ci, ii };
+  audioEl.src = item.audio;
+  audioEl.play().then(() => {
+    isPlaying = true;
+    updateUI();
+    showPlaybar(item.title);
+  }).catch(e => {
+    console.log('Play error:', e);
+  });
+}
+
+function togglePlayPause() {
+  if (!currentAudio) return;
+  if (audioEl.paused) {
+    audioEl.play();
+    isPlaying = true;
+  } else {
+    audioEl.pause();
+    isPlaying = false;
+  }
+  updateUI();
+}
+
+function showPlaybar(title) {
+  const bar = document.getElementById('playbar');
+  bar.classList.add('active');
+  document.getElementById('playbar-title').textContent = title;
+  document.getElementById('playbar-play').textContent = '⏸';
+}
+
+function updateUI() {
+  // Update all audio items
+  document.querySelectorAll('.audio-item').forEach(el => {
+    const ci = parseInt(el.dataset.ci);
+    const ii = parseInt(el.dataset.ii);
+    const isCurrent = currentAudio && currentAudio.ci === ci && currentAudio.ii === ii;
+    el.classList.toggle('playing', isCurrent);
+    const btn = el.querySelector('.play-btn');
+    if (btn) btn.textContent = (isCurrent && isPlaying) ? '⏸' : '▶';
+  });
+
+  // Update playbar button
+  document.getElementById('playbar-play').textContent = isPlaying ? '⏸' : '▶';
+}
+
+// Audio event listeners
+audioEl.addEventListener('timeupdate', () => {
+  if (audioEl.duration) {
+    const pct = (audioEl.currentTime / audioEl.duration) * 100;
+    document.getElementById('playbar-fill').style.width = pct + '%';
+    document.getElementById('playbar-time').textContent =
+      formatTime(audioEl.currentTime) + ' / ' + formatTime(audioEl.duration);
+  }
+});
+
+audioEl.addEventListener('ended', () => {
+  if (currentAudio) {
+    const item = CHAPTERS[currentAudio.ci].items[currentAudio.ii];
+    completedItems.add(item.id);
+    saveProgress();
+    render();
+    isPlaying = false;
+    updateUI();
+    document.getElementById('playbar-play').textContent = '▶';
+    document.getElementById('playbar-time').textContent = '00:00 / 00:00';
+    document.getElementById('playbar-fill').style.width = '0%';
+  }
+});
+
+audioEl.addEventListener('pause', () => {
+  isPlaying = false;
+  updateUI();
+});
+
+audioEl.addEventListener('play', () => {
+  isPlaying = true;
+  updateUI();
+});
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m.toString().padStart(2, '0') + ':' + s.toString().padStart(2, '0');
+}
+
+function seekAudio(e) {
+  if (!audioEl.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  audioEl.currentTime = pct * audioEl.duration;
+}
+
+// ====== 倍速控制 ======
+const SPEEDS = [0.75, 1.0, 1.25, 1.5, 2.0];
+let speedIdx = 1; // default 1.0x
+try {
+  const savedSpeed = parseFloat(localStorage.getItem('cpa_audit_speed') || '1.0');
+  speedIdx = SPEEDS.indexOf(savedSpeed);
+  if (speedIdx === -1) speedIdx = 1;
+} catch(e) {}
+audioEl.playbackRate = SPEEDS[speedIdx];
+document.getElementById('speed-btn').textContent = SPEEDS[speedIdx].toFixed(1) + 'x';
+
+function cycleSpeed() {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  audioEl.playbackRate = SPEEDS[speedIdx];
+  localStorage.setItem('cpa_audit_speed', SPEEDS[speedIdx]);
+  document.getElementById('speed-btn').textContent = SPEEDS[speedIdx].toFixed(1) + 'x';
+}
+
+// ====== 初始化 ======
+render();
+</script>
+</body>
+</html>
